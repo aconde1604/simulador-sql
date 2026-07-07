@@ -1,0 +1,1072 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Juego SQL: GROUP BY y HAVING</title>
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --panel: #ffffff;
+      --ink: #172033;
+      --muted: #66758a;
+      --line: #d8e0eb;
+      --blue: #2563eb;
+      --teal: #0f9f8f;
+      --green: #16a34a;
+      --amber: #d97706;
+      --red: #dc2626;
+      --violet: #7c3aed;
+      --shadow: 0 18px 46px rgba(23, 32, 51, .11);
+      --radius: 8px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      background:
+        linear-gradient(180deg, rgba(255,255,255,.86), rgba(244,246,248,.96)),
+        radial-gradient(circle at 8% 0%, rgba(15,159,143,.17), transparent 31rem),
+        radial-gradient(circle at 100% 6%, rgba(37,99,235,.13), transparent 30rem),
+        var(--bg);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    button, input, select { font: inherit; }
+
+    .shell {
+      width: min(1460px, 100%);
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    header {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 18px;
+      align-items: end;
+      margin-bottom: 20px;
+    }
+
+    h1 {
+      margin: 0;
+      max-width: 900px;
+      font-size: clamp(2rem, 4.4vw, 4.6rem);
+      line-height: .96;
+      letter-spacing: 0;
+    }
+
+    .intro {
+      max-width: 780px;
+      margin: 12px 0 0;
+      color: var(--muted);
+      line-height: 1.55;
+      font-size: 1.02rem;
+    }
+
+    .scoreboard {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(112px, 1fr));
+      gap: 8px;
+      min-width: min(430px, 100%);
+    }
+
+    .metric, .panel, .choice, .chip, .record, .bucket, .result-row, .feedback {
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,.94);
+      box-shadow: 0 1px 2px rgba(23, 32, 51, .04);
+    }
+
+    .metric {
+      padding: 12px;
+      border-radius: var(--radius);
+    }
+
+    .metric b {
+      display: block;
+      font-size: 1.42rem;
+      line-height: 1;
+    }
+
+    .metric span {
+      display: block;
+      margin-top: 6px;
+      color: var(--muted);
+      font-size: .74rem;
+      font-weight: 900;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    main {
+      display: grid;
+      grid-template-columns: minmax(310px, 390px) 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .panel {
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .left-stack {
+      position: sticky;
+      top: 16px;
+      display: grid;
+      gap: 18px;
+    }
+
+    .panel-head {
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .panel-head h2 {
+      margin: 0;
+      font-size: 1rem;
+    }
+
+    .panel-head p {
+      margin: 6px 0 0;
+      color: var(--muted);
+      line-height: 1.43;
+      font-size: .9rem;
+    }
+
+    .body {
+      display: grid;
+      gap: 14px;
+      padding: 16px;
+    }
+
+    .exercise-list {
+      display: grid;
+      gap: 8px;
+    }
+
+    .choice {
+      width: 100%;
+      min-height: 72px;
+      padding: 11px;
+      border-radius: var(--radius);
+      color: #334155;
+      text-align: left;
+      cursor: pointer;
+      transition: transform .16s ease, border-color .16s ease, background .16s ease;
+    }
+
+    .choice:hover {
+      transform: translateY(-1px);
+      border-color: #aab7c8;
+    }
+
+    .choice[aria-pressed="true"] {
+      border-color: rgba(37,99,235,.55);
+      background: #eef4ff;
+      color: #153f9e;
+      box-shadow: inset 0 0 0 1px rgba(37,99,235,.15);
+    }
+
+    .choice b, .choice span {
+      display: block;
+    }
+
+    .choice span {
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: .82rem;
+      line-height: 1.35;
+    }
+
+    .target {
+      display: grid;
+      gap: 10px;
+      padding: 14px;
+      border-radius: var(--radius);
+      background: #111827;
+      color: #e5f7f2;
+    }
+
+    .target .tag {
+      justify-self: start;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: rgba(15,159,143,.24);
+      color: #a7f3d0;
+      font-size: .72rem;
+      font-weight: 900;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    .target h3 {
+      margin: 0;
+      font-size: 1rem;
+    }
+
+    .target p {
+      margin: 0;
+      color: #b7c8d9;
+      line-height: 1.45;
+      font-size: .9rem;
+    }
+
+    .workspace {
+      display: grid;
+      gap: 18px;
+    }
+
+    .builder {
+      display: grid;
+      grid-template-columns: minmax(220px, .9fr) minmax(360px, 1.4fr);
+      gap: 14px;
+      padding: 16px;
+    }
+
+    .form {
+      display: grid;
+      gap: 14px;
+      align-content: start;
+    }
+
+    .field {
+      display: grid;
+      gap: 7px;
+    }
+
+    label, .label {
+      color: #334155;
+      font-size: .9rem;
+      font-weight: 900;
+    }
+
+    select, input[type="number"] {
+      width: 100%;
+      min-height: 40px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: #fff;
+      color: var(--ink);
+      padding: 8px 10px;
+    }
+
+    .chips {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .chip {
+      min-height: 42px;
+      border-radius: var(--radius);
+      color: #334155;
+      cursor: pointer;
+      transition: transform .16s ease, border-color .16s ease, background .16s ease;
+    }
+
+    .chip:hover {
+      transform: translateY(-1px);
+      border-color: #aab7c8;
+    }
+
+    .chip[aria-pressed="true"] {
+      border-color: rgba(15,159,143,.55);
+      background: #e8f7f4;
+      color: #075f56;
+      box-shadow: inset 0 0 0 1px rgba(15,159,143,.16);
+    }
+
+    .having-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .sql-card {
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      min-height: 100%;
+      border-radius: var(--radius);
+      border: 1px solid #1f2937;
+      overflow: hidden;
+      background: #111827;
+    }
+
+    .sql-title {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      border-bottom: 1px solid rgba(255,255,255,.1);
+      color: #d1fae5;
+      font-weight: 900;
+      font-size: .88rem;
+    }
+
+    .sql {
+      margin: 0;
+      padding: 14px;
+      color: #d1fae5;
+      overflow-x: auto;
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+      font-size: .88rem;
+      line-height: 1.6;
+    }
+
+    .verify-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      padding: 12px;
+      border-top: 1px solid rgba(255,255,255,.1);
+    }
+
+    .action {
+      min-height: 42px;
+      border: 0;
+      border-radius: var(--radius);
+      padding: 0 14px;
+      background: var(--teal);
+      color: #fff;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    .action.secondary {
+      border: 1px solid rgba(255,255,255,.16);
+      background: transparent;
+      color: #dbeafe;
+    }
+
+    .feedback {
+      display: none;
+      padding: 12px;
+      border-radius: var(--radius);
+      line-height: 1.45;
+    }
+
+    .feedback.show { display: block; }
+    .feedback.good {
+      border-color: rgba(22,163,74,.45);
+      background: #f2fbf5;
+      color: #14532d;
+    }
+    .feedback.bad {
+      border-color: rgba(220,38,38,.4);
+      background: #fff7f7;
+      color: #7f1d1d;
+    }
+
+    .data-grid {
+      display: grid;
+      grid-template-columns: minmax(320px, 1fr) minmax(320px, .95fr);
+      gap: 14px;
+      padding: 16px;
+    }
+
+    .table-wrap {
+      overflow: auto;
+      max-height: 360px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: .86rem;
+    }
+
+    th, td {
+      padding: 9px 10px;
+      text-align: left;
+      border-bottom: 1px solid #edf1f5;
+      white-space: nowrap;
+    }
+
+    th {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background: #f8fafc;
+      color: #475569;
+      font-size: .74rem;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+    }
+
+    .pill {
+      display: inline-grid;
+      min-width: 2rem;
+      height: 1.55rem;
+      place-items: center;
+      padding: 0 .48rem;
+      border-radius: 999px;
+      background: #eef4ff;
+      color: var(--blue);
+      font-weight: 900;
+      font-size: .76rem;
+    }
+
+    .preview {
+      display: grid;
+      gap: 12px;
+      align-content: start;
+    }
+
+    .preview-title {
+      margin: 0;
+      color: #475569;
+      font-size: .78rem;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    .bucket {
+      display: grid;
+      gap: 8px;
+      padding: 10px;
+      border-left: 5px solid var(--teal);
+      border-radius: var(--radius);
+      animation: enter .25s ease both;
+    }
+
+    .bucket.fail {
+      opacity: .58;
+      border-color: var(--red);
+      background: #fff7f7;
+    }
+
+    .bucket-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: start;
+    }
+
+    .bucket-head b {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .mini-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .mini {
+      padding: 7px;
+      border-radius: var(--radius);
+      background: #f8fafc;
+      color: var(--muted);
+      font-size: .75rem;
+    }
+
+    .mini strong {
+      display: block;
+      color: var(--ink);
+      font-size: .86rem;
+      margin-bottom: 2px;
+    }
+
+    .result-list {
+      display: grid;
+      gap: 8px;
+      max-height: 320px;
+      overflow: auto;
+    }
+
+    .result-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      align-items: center;
+      padding: 10px;
+      border-radius: var(--radius);
+    }
+
+    .result-row b, .result-row span {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .result-row span {
+      margin-top: 3px;
+      color: var(--muted);
+      font-size: .78rem;
+    }
+
+    @keyframes enter {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (max-width: 1160px) {
+      header, main { grid-template-columns: 1fr; }
+      .left-stack { position: static; }
+      .scoreboard { min-width: 0; }
+    }
+
+    @media (max-width: 880px) {
+      .shell { padding: 16px; }
+      .builder, .data-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 560px) {
+      .scoreboard, .chips, .having-grid, .verify-row, .mini-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header>
+      <section>
+        <h1>Juego SQL: GROUP BY y HAVING</h1>
+        <p class="intro">Elige un desafio, construye la consulta con los controles y verifica si la sentencia devuelve exactamente el resultado pedido.</p>
+      </section>
+      <aside class="scoreboard" aria-label="Puntaje">
+        <div class="metric"><b id="metricScore">0</b><span>aciertos</span></div>
+        <div class="metric"><b id="metricGroups">0</b><span>grupos</span></div>
+        <div class="metric"><b id="metricRows">0</b><span>resultado</span></div>
+      </aside>
+    </header>
+
+    <main>
+      <aside class="left-stack">
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Desafios</h2>
+            <p>Selecciona que resultado quieres obtener antes de armar la consulta.</p>
+          </div>
+          <div class="body">
+            <div class="exercise-list" id="exerciseList"></div>
+          </div>
+        </section>
+
+        <section class="target">
+          <span class="tag">Objetivo</span>
+          <h3 id="targetTitle">Selecciona un desafio</h3>
+          <p id="targetText">Luego elige tabla, agrupacion, metrica y condicion HAVING.</p>
+        </section>
+      </aside>
+
+      <section class="workspace">
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Constructor de consulta</h2>
+            <p>Cada cambio actualiza el display SQL y la vista previa del resultado.</p>
+          </div>
+          <div class="builder">
+            <div class="form">
+              <div class="field">
+                <label for="tableSelect">FROM</label>
+                <select id="tableSelect"></select>
+              </div>
+
+              <div class="field">
+                <div class="label">GROUP BY</div>
+                <div class="chips" id="groupFields"></div>
+              </div>
+
+              <div class="field">
+                <label for="aggSelect">SELECT agregado</label>
+                <select id="aggSelect"></select>
+              </div>
+
+              <div class="having-grid">
+                <div class="field">
+                  <label for="opSelect">HAVING</label>
+                  <select id="opSelect">
+                    <option value=">=">&gt;=</option>
+                    <option value=">">&gt;</option>
+                    <option value="<=">&lt;=</option>
+                    <option value="<">&lt;</option>
+                    <option value="=">=</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="threshold">Valor</label>
+                  <input id="threshold" type="number" min="0" step="1" value="4">
+                </div>
+              </div>
+            </div>
+
+            <section class="sql-card" aria-label="Display SQL">
+              <div class="sql-title">
+                <span>Sentencia SQL</span>
+                <span id="queryState">editando</span>
+              </div>
+              <pre class="sql" id="sqlBox"></pre>
+              <div class="verify-row">
+                <button class="action secondary" id="resetBtn" type="button">Reiniciar</button>
+                <button class="action" id="verifyBtn" type="button">Verificar</button>
+              </div>
+            </section>
+          </div>
+          <div class="body">
+            <div class="feedback" id="feedback"></div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h2 id="dataTitle">Tabla</h2>
+            <p id="dataSubtitle">Datos disponibles para consultar.</p>
+          </div>
+          <div class="data-grid">
+            <div class="table-wrap">
+              <table>
+                <thead id="tableHead"></thead>
+                <tbody id="tableBody"></tbody>
+              </table>
+            </div>
+            <section class="preview">
+              <h3 class="preview-title">Vista previa de grupos</h3>
+              <div id="groupPreview"></div>
+              <h3 class="preview-title">Resultado actual</h3>
+              <div class="result-list" id="resultList"></div>
+            </section>
+          </div>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const tables = {
+      ventas: {
+        title: "Ventas",
+        sqlName: "Ventas",
+        subtitle: "Pedidos de una tienda: region, canal, vendedor, categoria e importe.",
+        columns: ["id", "region", "canal", "vendedor", "categoria", "importe"],
+        groupFields: ["region", "canal", "vendedor", "categoria"],
+        numericField: "importe",
+        rows: [
+          [1,"Sur","Web","Ana","Software",240],[2,"Sur","Web","Bruno","Hardware",160],[3,"Sur","Local","Ana","Software",310],
+          [4,"Norte","Web","Camila","Soporte",90],[5,"Norte","Local","Diego","Hardware",410],[6,"Este","Web","Ana","Software",220],
+          [7,"Oeste","Telefono","Elena","Soporte",130],[8,"Sur","Web","Ana","Hardware",280],[9,"Norte","Web","Camila","Software",190],
+          [10,"Este","Local","Diego","Hardware",370],[11,"Este","Web","Ana","Soporte",80],[12,"Oeste","Web","Elena","Software",260],
+          [13,"Sur","Telefono","Bruno","Soporte",120],[14,"Norte","Local","Diego","Hardware",340],[15,"Este","Web","Camila","Software",210],
+          [16,"Oeste","Local","Elena","Hardware",330],[17,"Sur","Web","Ana","Software",390],[18,"Norte","Telefono","Camila","Soporte",150]
+        ].map(r => ({ id:r[0], region:r[1], canal:r[2], vendedor:r[3], categoria:r[4], importe:r[5] }))
+      },
+      inscripciones: {
+        title: "Inscripciones",
+        sqlName: "Inscripciones",
+        subtitle: "Alumnos inscriptos por carrera, turno, sede, semestre y creditos.",
+        columns: ["id", "carrera", "turno", "sede", "semestre", "creditos"],
+        groupFields: ["carrera", "turno", "sede", "semestre"],
+        numericField: "creditos",
+        rows: [
+          [1,"Sistemas","Noche","Centro","S1",8],[2,"Sistemas","Noche","Centro","S1",6],[3,"Sistemas","Noche","Centro","S2",10],
+          [4,"Datos","Manana","Virtual","S1",9],[5,"Datos","Manana","Virtual","S1",7],[6,"Datos","Tarde","Centro","S2",6],
+          [7,"Marketing","Tarde","Punta","S1",5],[8,"Marketing","Tarde","Punta","S1",8],[9,"Marketing","Noche","Centro","S3",9],
+          [10,"Finanzas","Manana","Centro","S2",10],[11,"Finanzas","Manana","Centro","S2",7],[12,"Finanzas","Noche","Virtual","S4",6],
+          [13,"Sistemas","Noche","Centro","S1",9],[14,"Datos","Manana","Virtual","S1",8],[15,"Marketing","Tarde","Punta","S1",6],
+          [16,"Finanzas","Manana","Centro","S2",9],[17,"Sistemas","Tarde","Punta","S3",7],[18,"Datos","Noche","Centro","S4",8]
+        ].map(r => ({ id:r[0], carrera:r[1], turno:r[2], sede:r[3], semestre:r[4], creditos:r[5] }))
+      },
+      tickets: {
+        title: "Tickets soporte",
+        sqlName: "Tickets_soporte",
+        subtitle: "Casos clasificados por area, prioridad, estado, tecnico y horas.",
+        columns: ["id", "area", "prioridad", "estado", "tecnico", "horas"],
+        groupFields: ["area", "prioridad", "estado", "tecnico"],
+        numericField: "horas",
+        rows: [
+          [1,"App","Alta","Abierto","Lara",8],[2,"App","Alta","Abierto","Mateo",6],[3,"App","Media","Resuelto","Lara",3],
+          [4,"Datos","Alta","Abierto","Nico",12],[5,"Datos","Alta","Pendiente","Nico",9],[6,"Datos","Media","Resuelto","Paula",4],
+          [7,"Red","Baja","Resuelto","Mateo",2],[8,"Red","Alta","Abierto","Mateo",11],[9,"Seguridad","Alta","Pendiente","Lara",14],
+          [10,"Seguridad","Media","Abierto","Paula",7],[11,"App","Alta","Abierto","Lara",10],[12,"Datos","Alta","Abierto","Nico",13],
+          [13,"Red","Alta","Abierto","Mateo",9],[14,"Seguridad","Alta","Pendiente","Lara",16],[15,"App","Baja","Resuelto","Paula",2],
+          [16,"Datos","Media","Pendiente","Nico",6],[17,"Red","Media","Abierto","Mateo",5],[18,"Seguridad","Alta","Abierto","Lara",15]
+        ].map(r => ({ id:r[0], area:r[1], prioridad:r[2], estado:r[3], tecnico:r[4], horas:r[5] }))
+      }
+    };
+
+    const exercises = [
+      {
+        id: "ventas-region-count",
+        title: "Regiones con muchas ventas",
+        text: "Muestra las regiones que tengan 5 o mas ventas registradas.",
+        solution: { table: "ventas", groups: ["region"], aggregate: "COUNT(*)", op: ">=", threshold: 5 }
+      },
+      {
+        id: "ventas-categoria-sum",
+        title: "Categorias fuertes",
+        text: "Muestra las categorias cuya suma de importe sea mayor o igual a 1200.",
+        solution: { table: "ventas", groups: ["categoria"], aggregate: "SUM(importe)", op: ">=", threshold: 1200 }
+      },
+      {
+        id: "inscripciones-carrera-count",
+        title: "Carreras con alta demanda",
+        text: "Muestra las carreras que tengan al menos 5 inscripciones.",
+        solution: { table: "inscripciones", groups: ["carrera"], aggregate: "COUNT(*)", op: ">=", threshold: 5 }
+      },
+      {
+        id: "inscripciones-sede-avg",
+        title: "Sedes exigentes",
+        text: "Muestra las sedes cuyo promedio de creditos sea mayor a 7.",
+        solution: { table: "inscripciones", groups: ["sede"], aggregate: "AVG(creditos)", op: ">", threshold: 7 }
+      },
+      {
+        id: "tickets-area-sum",
+        title: "Areas con mas carga",
+        text: "Muestra las areas cuya suma de horas sea mayor o igual a 30.",
+        solution: { table: "tickets", groups: ["area"], aggregate: "SUM(horas)", op: ">=", threshold: 30 }
+      },
+      {
+        id: "tickets-prioridad-count",
+        title: "Prioridades repetidas",
+        text: "Muestra las prioridades que tengan mas de 4 tickets.",
+        solution: { table: "tickets", groups: ["prioridad"], aggregate: "COUNT(*)", op: ">", threshold: 4 }
+      }
+    ];
+
+    const state = {
+      exerciseId: exercises[0].id,
+      table: "ventas",
+      groups: ["region"],
+      aggregate: "COUNT(*)",
+      op: ">=",
+      threshold: 4,
+      score: 0,
+      solved: new Set()
+    };
+
+    const els = {
+      exerciseList: document.querySelector("#exerciseList"),
+      targetTitle: document.querySelector("#targetTitle"),
+      targetText: document.querySelector("#targetText"),
+      metricScore: document.querySelector("#metricScore"),
+      metricGroups: document.querySelector("#metricGroups"),
+      metricRows: document.querySelector("#metricRows"),
+      tableSelect: document.querySelector("#tableSelect"),
+      groupFields: document.querySelector("#groupFields"),
+      aggSelect: document.querySelector("#aggSelect"),
+      opSelect: document.querySelector("#opSelect"),
+      threshold: document.querySelector("#threshold"),
+      sqlBox: document.querySelector("#sqlBox"),
+      queryState: document.querySelector("#queryState"),
+      verifyBtn: document.querySelector("#verifyBtn"),
+      resetBtn: document.querySelector("#resetBtn"),
+      feedback: document.querySelector("#feedback"),
+      dataTitle: document.querySelector("#dataTitle"),
+      dataSubtitle: document.querySelector("#dataSubtitle"),
+      tableHead: document.querySelector("#tableHead"),
+      tableBody: document.querySelector("#tableBody"),
+      groupPreview: document.querySelector("#groupPreview"),
+      resultList: document.querySelector("#resultList")
+    };
+
+    function currentExercise() {
+      return exercises.find(ex => ex.id === state.exerciseId);
+    }
+
+    function currentTable() {
+      return tables[state.table];
+    }
+
+    function aggregateOptions() {
+      const numeric = currentTable().numericField;
+      return [`COUNT(*)`, `SUM(${numeric})`, `AVG(${numeric})`, `MAX(${numeric})`];
+    }
+
+    function sameGroups(a, b) {
+      return a.length === b.length && a.every(item => b.includes(item));
+    }
+
+    function groupKey(row) {
+      return state.groups.map(field => row[field]).join(" / ");
+    }
+
+    function compare(a, b, op) {
+      if (op === ">=") return a >= b;
+      if (op === ">") return a > b;
+      if (op === "<=") return a <= b;
+      if (op === "<") return a < b;
+      return Math.round(a * 10) / 10 === b;
+    }
+
+    function fmt(value) {
+      return Number.isInteger(value) ? String(value) : value.toFixed(1);
+    }
+
+    function groupRows() {
+      const table = currentTable();
+      const map = new Map();
+      table.rows.forEach(row => {
+        const key = groupKey(row);
+        if (!map.has(key)) map.set(key, { key, rows: [], count: 0, sum: 0, avg: 0, max: -Infinity, value: 0, pass: false });
+        const group = map.get(key);
+        const num = Number(row[table.numericField]);
+        group.rows.push(row);
+        group.count += 1;
+        group.sum += num;
+        group.max = Math.max(group.max, num);
+        group.avg = group.sum / group.count;
+      });
+      const groups = Array.from(map.values());
+      groups.forEach(group => {
+        if (state.aggregate.startsWith("COUNT")) group.value = group.count;
+        if (state.aggregate.startsWith("SUM")) group.value = group.sum;
+        if (state.aggregate.startsWith("AVG")) group.value = group.avg;
+        if (state.aggregate.startsWith("MAX")) group.value = group.max;
+        group.pass = compare(group.value, Number(state.threshold), state.op);
+      });
+      return groups.sort((a, b) => b.value - a.value || a.key.localeCompare(b.key));
+    }
+
+    function passedKeysFor(config) {
+      const previous = {
+        table: state.table,
+        groups: [...state.groups],
+        aggregate: state.aggregate,
+        op: state.op,
+        threshold: state.threshold
+      };
+      state.table = config.table;
+      state.groups = [...config.groups];
+      state.aggregate = config.aggregate;
+      state.op = config.op;
+      state.threshold = config.threshold;
+      const keys = groupRows().filter(group => group.pass).map(group => group.key).sort();
+      state.table = previous.table;
+      state.groups = previous.groups;
+      state.aggregate = previous.aggregate;
+      state.op = previous.op;
+      state.threshold = previous.threshold;
+      return keys;
+    }
+
+    function sameResultAsSolution(sol) {
+      const currentKeys = passedKeysFor({
+        table: state.table,
+        groups: state.groups,
+        aggregate: state.aggregate,
+        op: state.op,
+        threshold: Number(state.threshold)
+      });
+      const solutionKeys = passedKeysFor(sol);
+      return currentKeys.length === solutionKeys.length && currentKeys.every((key, index) => key === solutionKeys[index]);
+    }
+
+    function sqlText() {
+      const selectGroups = state.groups.length ? state.groups.join(", ") : "-- elige campo";
+      return `SELECT ${selectGroups}, ${state.aggregate} AS metrica\n` +
+        `FROM ${currentTable().sqlName}\n` +
+        `GROUP BY ${selectGroups}\n` +
+        `HAVING ${state.aggregate} ${state.op} ${state.threshold};`;
+    }
+
+    function renderExercises() {
+      els.exerciseList.innerHTML = exercises.map(ex => {
+        const done = state.solved.has(ex.id) ? "Correcto - " : "";
+        return `<button class="choice" type="button" data-id="${ex.id}" aria-pressed="${ex.id === state.exerciseId}">
+          <b>${done}${ex.title}</b>
+          <span>${ex.text}</span>
+        </button>`;
+      }).join("");
+    }
+
+    function renderTarget() {
+      const ex = currentExercise();
+      els.targetTitle.textContent = ex.title;
+      els.targetText.textContent = ex.text;
+    }
+
+    function renderControls() {
+      els.tableSelect.innerHTML = Object.entries(tables).map(([id, table]) => (
+        `<option value="${id}">${table.title}</option>`
+      )).join("");
+      els.tableSelect.value = state.table;
+
+      els.aggSelect.innerHTML = aggregateOptions().map(opt => (
+        `<option value="${opt}">${opt}</option>`
+      )).join("");
+      els.aggSelect.value = state.aggregate;
+
+      els.opSelect.value = state.op;
+      els.threshold.value = state.threshold;
+
+      els.groupFields.innerHTML = currentTable().groupFields.map(field => (
+        `<button class="chip" type="button" data-field="${field}" aria-pressed="${state.groups.includes(field)}">${field}</button>`
+      )).join("");
+    }
+
+    function renderTable() {
+      const table = currentTable();
+      els.dataTitle.textContent = table.title;
+      els.dataSubtitle.textContent = table.subtitle;
+      els.tableHead.innerHTML = `<tr>${table.columns.map(col => `<th>${col}</th>`).join("")}</tr>`;
+      els.tableBody.innerHTML = table.rows.map(row => (
+        `<tr>${table.columns.map(col => `<td>${col === "id" ? `<span class="pill">${row[col]}</span>` : row[col]}</td>`).join("")}</tr>`
+      )).join("");
+    }
+
+    function renderPreview(groups) {
+      const passed = groups.filter(group => group.pass);
+      els.groupPreview.innerHTML = groups.slice(0, 7).map(group => (
+        `<article class="bucket ${group.pass ? "" : "fail"}">
+          <div class="bucket-head">
+            <b>${group.key}</b>
+            <span class="pill">${fmt(group.value)}</span>
+          </div>
+          <div class="mini-grid">
+            <div class="mini"><strong>${group.count}</strong>COUNT</div>
+            <div class="mini"><strong>${fmt(group.sum)}</strong>SUM</div>
+            <div class="mini"><strong>${fmt(group.avg)}</strong>AVG</div>
+          </div>
+        </article>`
+      )).join("");
+
+      els.resultList.innerHTML = passed.length ? passed.map(group => (
+        `<article class="result-row">
+          <div><b>${group.key}</b><span>${group.count} registros agrupados</span></div>
+          <span class="pill">${fmt(group.value)}</span>
+        </article>`
+      )).join("") : `<article class="result-row"><div><b>Sin filas</b><span>HAVING no deja pasar ningun grupo.</span></div></article>`;
+
+      els.metricGroups.textContent = groups.length;
+      els.metricRows.textContent = passed.length;
+    }
+
+    function renderSql() {
+      els.sqlBox.textContent = sqlText();
+      els.queryState.textContent = "editando";
+    }
+
+    function renderScore() {
+      els.metricScore.textContent = state.score;
+    }
+
+    function showFeedback(ok, html) {
+      els.feedback.className = `feedback show ${ok ? "good" : "bad"}`;
+      els.feedback.innerHTML = html;
+      els.queryState.textContent = ok ? "correcta" : "revisar";
+    }
+
+    function clearFeedback() {
+      els.feedback.className = "feedback";
+      els.feedback.textContent = "";
+    }
+
+    function render() {
+      if (!state.groups.length) state.groups = [currentTable().groupFields[0]];
+      if (!aggregateOptions().includes(state.aggregate)) state.aggregate = "COUNT(*)";
+      const groups = groupRows();
+      renderExercises();
+      renderTarget();
+      renderControls();
+      renderTable();
+      renderPreview(groups);
+      renderSql();
+      renderScore();
+    }
+
+    function applySolution(exercise) {
+      const sol = exercise.solution;
+      state.table = sol.table;
+      state.groups = [...sol.groups];
+      state.aggregate = sol.aggregate;
+      state.op = sol.op;
+      state.threshold = sol.threshold;
+    }
+
+    function resetAttempt() {
+      const ex = currentExercise();
+      state.table = ex.solution.table;
+      state.groups = [tables[state.table].groupFields[0]];
+      state.aggregate = "COUNT(*)";
+      state.op = ">=";
+      state.threshold = 4;
+      clearFeedback();
+      render();
+    }
+
+    function verify() {
+      const ex = currentExercise();
+      const sol = ex.solution;
+      const issues = [];
+
+      if (state.table !== sol.table) issues.push(`La tabla deberia ser <b>${tables[sol.table].title}</b>.`);
+      if (!sameGroups(state.groups, sol.groups)) issues.push(`El GROUP BY esperado es <b>${sol.groups.join(", ")}</b>, porque el objetivo pide agrupar por esa dimension.`);
+      if (state.aggregate !== sol.aggregate) issues.push(`La funcion agregada correcta es <b>${sol.aggregate}</b>.`);
+      if ((state.op !== sol.op || Number(state.threshold) !== sol.threshold) && !sameResultAsSolution(sol)) issues.push(`La condicion HAVING debe dejar pasar los mismos grupos que <b>${sol.aggregate} ${sol.op} ${sol.threshold}</b>.`);
+
+      if (!issues.length) {
+        if (!state.solved.has(ex.id)) {
+          state.solved.add(ex.id);
+          state.score += 1;
+        }
+        const resultCount = groupRows().filter(group => group.pass).length;
+        showFeedback(true, `<b>Correcto.</b> La consulta agrupa por ${state.groups.join(", ")} y HAVING deja pasar ${resultCount} grupo(s), que coincide con el objetivo.`);
+        renderScore();
+        renderExercises();
+        return;
+      }
+
+      showFeedback(false, `<b>Todavia no.</b><br>${issues.join("<br>")}`);
+    }
+
+    els.exerciseList.addEventListener("click", event => {
+      const button = event.target.closest("button[data-id]");
+      if (!button) return;
+      state.exerciseId = button.dataset.id;
+      resetAttempt();
+    });
+
+    els.tableSelect.addEventListener("change", event => {
+      state.table = event.target.value;
+      state.groups = [currentTable().groupFields[0]];
+      state.aggregate = "COUNT(*)";
+      clearFeedback();
+      render();
+    });
+
+    els.groupFields.addEventListener("click", event => {
+      const button = event.target.closest("button[data-field]");
+      if (!button) return;
+      const field = button.dataset.field;
+      if (state.groups.includes(field)) {
+        state.groups = state.groups.filter(item => item !== field);
+      } else {
+        state.groups.push(field);
+      }
+      clearFeedback();
+      render();
+    });
+
+    els.aggSelect.addEventListener("change", event => {
+      state.aggregate = event.target.value;
+      clearFeedback();
+      render();
+    });
+
+    els.opSelect.addEventListener("change", event => {
+      state.op = event.target.value;
+      clearFeedback();
+      render();
+    });
+
+    els.threshold.addEventListener("input", event => {
+      state.threshold = Number(event.target.value);
+      clearFeedback();
+      render();
+    });
+
+    els.verifyBtn.addEventListener("click", verify);
+    els.resetBtn.addEventListener("click", resetAttempt);
+
+    resetAttempt();
+  </script>
+</body>
+</html>
